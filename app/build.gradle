@@ -60,8 +60,7 @@ android {
 }
 
 dependencies {
-    // Intentionally no external implementation dependencies: this MVP uses only the
-    // Android framework and Kotlin standard library. Keeping the dependency surface
-    // minimal reduces build risk and supply-chain exposure.
+    // Only one small AndroidX widget dependency (pull-to-refresh) beyond the framework.
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
     testImplementation 'junit:junit:4.13.2'
 }

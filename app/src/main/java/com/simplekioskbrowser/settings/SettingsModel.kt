@@ -27,7 +27,8 @@ data class KioskSettings(
     val autoReloadIntervalSeconds: Int = 30,
     val pinchZoomEnabled: Boolean = true,
     val clearCacheOnRefresh: Boolean = false,
-    val hideSettingsAfterTimeout: Boolean = false
+    val hideSettingsAfterTimeout: Boolean = false,
+    val pullToRefreshEnabled: Boolean = true
 )
 
 object OrientationLock {

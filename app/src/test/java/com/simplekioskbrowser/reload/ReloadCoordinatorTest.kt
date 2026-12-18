@@ -16,16 +16,18 @@ class ReloadCoordinatorTest {
         maxAuto: Int = 3,
     ): ReloadCoordinator {
         reloads = 0
-        return ReloadCoordinator({ reloads++ }, debounce, minInterval, maxAuto, fake::schedule)
+        return ReloadCoordinator(
+            { reloads++ }, debounce, minInterval, maxAuto, fake::schedule, logger = {}
+        )
     }
 
     @Test
     fun multipleTriggersCoalesceIntoOneReload() {
         val fake = FakeReloadScheduler()
         val c = newCoordinator(fake, debounce = 100)
-        c.scheduleReload("a")
-        c.scheduleReload("b")
-        c.scheduleReload("c")
+        c.scheduleReload("a", isAuto = true)
+        c.scheduleReload("b", isAuto = true)
+        c.scheduleReload("c", isAuto = true)
         assertEquals(1, fake.pendingCount) // coalesced to a single pending task
         fake.advance(99)
         assertEquals(0, reloads) // debounce window not yet elapsed
@@ -69,16 +71,30 @@ class ReloadCoordinatorTest {
     }
 
     @Test
-    fun minIntervalDefersRapidReloads() {
+    fun minIntervalDefersRapidAutoReloads() {
         val fake = FakeReloadScheduler()
         val c = newCoordinator(fake, debounce = 0, minInterval = 60_000, maxAuto = 3)
-        c.scheduleReload("a", isAuto = false)
+        c.scheduleReload("a", isAuto = true)
         fake.advance(0)
         assertEquals(1, reloads)
         assertFalse(c.isPending())
-        // Real-time minimum interval: an immediate second reload is deferred.
-        c.scheduleReload("b", isAuto = false)
+        // Real-time minimum interval: an immediate second automatic reload is deferred.
+        c.scheduleReload("b", isAuto = true)
+        fake.advance(0)
         assertTrue(c.isPending())
         assertEquals(1, reloads) // not fired yet
+    }
+
+    @Test
+    fun manualReloadIsNotDeferredByMinInterval() {
+        val fake = FakeReloadScheduler()
+        val c = newCoordinator(fake, debounce = 0, minInterval = 60_000, maxAuto = 3)
+        c.scheduleReload("a", isAuto = true)
+        fake.advance(0)
+        assertEquals(1, reloads)
+        // A user-initiated refresh (pull/wake/manual) fires immediately despite the cooldown.
+        c.scheduleReload("manual", isAuto = false)
+        fake.advance(0)
+        assertEquals(2, reloads)
     }
 }

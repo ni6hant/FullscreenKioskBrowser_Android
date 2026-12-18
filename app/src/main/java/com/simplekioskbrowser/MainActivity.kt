@@ -1,8 +1,13 @@
 package com.simplekioskbrowser
 
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.os.Build
+import android.os.PowerManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -51,6 +56,28 @@ class MainActivity : Activity() {
 
     private val handleHandler = Handler(Looper.getMainLooper())
     private var handleCollapseRunnable: Runnable? = null
+
+    // Set when the device sleeps; the page is refreshed on the next resume.
+    private var wakeReloadPending = false
+    private var isResumed = false
+
+    // Belt-and-braces: if the activity stays resumed across a screen-off/on cycle, refresh too.
+    // When the activity was stopped, onResume performs the refresh instead (a single shared
+    // pending flag guarantees exactly one reload).
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> wakeReloadPending = true
+                Intent.ACTION_SCREEN_ON -> {
+                    if (!isFinishing && isResumed && wakeReloadPending) {
+                        wakeReloadPending = false
+                        applyImmersiveMode()
+                        reloadCoordinator.scheduleReload(ReloadReason.SCREEN_WAKE, isAuto = false)
+                    }
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -113,6 +140,22 @@ class MainActivity : Activity() {
             }
         )
 
+        // --- Pull-to-refresh (toggleable; only intercepts when the page is scrolled to the top) ---
+        binding.swipeRefresh.setOnChildScrollUpCallback { _, _ ->
+            binding.webview.scrollY > 0 || binding.webview.canScrollVertically(-1)
+        }
+        binding.swipeRefresh.setOnRefreshListener {
+            binding.swipeRefresh.isRefreshing = false
+            reloadCoordinator.scheduleReload(ReloadReason.PULL_TO_REFRESH, isAuto = false)
+        }
+
+        // --- Screen wake handling: refresh the page when the device wakes from sleep ---
+        val screenFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
+        registerReceiver(screenReceiver, screenFilter)
+
         // --- Settings hover handle (top-right) ---
         binding.settingsScrim.setOnClickListener { closeSettingsPanel() }
         binding.settingsHandle.setOnClickListener { openSettingsPanel() }
@@ -166,15 +209,25 @@ class MainActivity : Activity() {
             lowBatteryPolicy.evaluate(info)
         }
 
+        // If the device is waking from sleep (screen was off), refresh the page so the
+        // connection is re-established automatically.
+        if (wakeReloadPending) {
+            wakeReloadPending = false
+            reloadCoordinator.resetAutoAttempts()
+            reloadCoordinator.scheduleReload(ReloadReason.SCREEN_WAKE, isAuto = false)
+        }
+
         // Re-expand the settings handle for 10 seconds on (re)open.
         binding.settingsHandle.post {
             expandSettingsHandle()
             scheduleHandleCollapse()
         }
+        isResumed = true
     }
 
     override fun onPause() {
         super.onPause()
+        isResumed = false
         webViewController.onPause()
         periodicScheduler.pause()
         connectivityMonitor.stop()
@@ -182,8 +235,27 @@ class MainActivity : Activity() {
         handleCollapseRunnable?.let { handleHandler.removeCallbacks(it) }
     }
 
+    override fun onStop() {
+        super.onStop()
+        if (isChangingConfigurations || isFinishing) return
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (!powerManager.isInteractive) {
+            // Screen turned off (not the user leaving): keep the activity so it can
+            // refresh when the device wakes. onResume handles the reload.
+            wakeReloadPending = true
+        } else {
+            // User left the app (home/recents/another app): close immediately.
+            finish()
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        try {
+            unregisterReceiver(screenReceiver)
+        } catch (_: IllegalArgumentException) {
+            // Receiver was not registered (e.g. activity destroyed before onCreate completed).
+        }
         webViewController.onDestroy()
     }
 
@@ -300,6 +372,7 @@ class MainActivity : Activity() {
         binding.settingsPinchZoom.isChecked = settings.pinchZoomEnabled
         binding.settingsClearCache.isChecked = settings.clearCacheOnRefresh
         binding.settingsHideAfterTimeout.isChecked = settings.hideSettingsAfterTimeout
+        binding.settingsPullToRefresh.isChecked = settings.pullToRefreshEnabled
     }
 
     private fun readSettings(): KioskSettings {
@@ -337,7 +410,8 @@ class MainActivity : Activity() {
             autoReloadIntervalSeconds = autoReloadSeconds,
             pinchZoomEnabled = binding.settingsPinchZoom.isChecked,
             clearCacheOnRefresh = binding.settingsClearCache.isChecked,
-            hideSettingsAfterTimeout = binding.settingsHideAfterTimeout.isChecked
+            hideSettingsAfterTimeout = binding.settingsHideAfterTimeout.isChecked,
+            pullToRefreshEnabled = binding.settingsPullToRefresh.isChecked
         )
     }
 
@@ -367,6 +441,9 @@ class MainActivity : Activity() {
         // Pinch-to-zoom and clear-cache-on-refresh toggles.
         webViewController.pinchZoomEnabled = settings.pinchZoomEnabled
         webViewController.clearCacheOnRefresh = settings.clearCacheOnRefresh
+
+        // Pull-down-from-top manual refresh.
+        binding.swipeRefresh.isEnabled = settings.pullToRefreshEnabled
 
         hideSettingsAfterTimeout = settings.hideSettingsAfterTimeout
         // Update handle color: red when hide mode is on.

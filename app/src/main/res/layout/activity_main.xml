@@ -4,11 +4,18 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Primary kiosk WebView. Fills the screen; kept awake while foregrounded. -->
-    <WebView
-        android:id="@+id/webview"
+    <!-- Pull-to-refresh wrapper around the kiosk WebView (toggleable in settings). -->
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        android:id="@+id/swipe_refresh"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent">
+
+        <!-- Primary kiosk WebView. Fills the screen; kept awake while foregrounded. -->
+        <WebView
+            android:id="@+id/webview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
     <!-- Settings hover handle: translucent button at the top-right. Only a small tab is
          visible by default; it expands for 10 seconds on app open, then collapses.
@@ -280,6 +287,13 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="@dimen/settings_field_margin"
                 android:text="Hide settings button after 10 seconds" />
+
+            <CheckBox
+                android:id="@+id/settings_pull_to_refresh"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/settings_field_margin"
+                android:text="Pull down from top to refresh" />
 
             <TextView
                 android:id="@+id/settings_battery_disclaimer"

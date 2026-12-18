@@ -30,6 +30,7 @@ class SettingsRepository(private val prefs: SharedPreferences) {
     private val PINCH_ZOOM = "pinch_zoom"
     private val CLEAR_CACHE = "clear_cache"
     private val HIDE_SETTINGS = "hide_settings_after_timeout"
+    private val PULL_TO_REFRESH = "pull_to_refresh"
 
     /** Returns the currently persisted settings (defaults if never saved). */
     fun getSettings(): KioskSettings {
@@ -55,7 +56,8 @@ class SettingsRepository(private val prefs: SharedPreferences) {
             autoReloadIntervalSeconds = prefs.getInt(AUTO_RELOAD_INTERVAL, 30).coerceIn(5, 3600),
             pinchZoomEnabled = prefs.getBoolean(PINCH_ZOOM, true),
             clearCacheOnRefresh = prefs.getBoolean(CLEAR_CACHE, false),
-            hideSettingsAfterTimeout = prefs.getBoolean(HIDE_SETTINGS, false)
+            hideSettingsAfterTimeout = prefs.getBoolean(HIDE_SETTINGS, false),
+            pullToRefreshEnabled = prefs.getBoolean(PULL_TO_REFRESH, true)
         )
     }
 
@@ -76,6 +78,7 @@ class SettingsRepository(private val prefs: SharedPreferences) {
             .putBoolean(PINCH_ZOOM, settings.pinchZoomEnabled)
             .putBoolean(CLEAR_CACHE, settings.clearCacheOnRefresh)
             .putBoolean(HIDE_SETTINGS, settings.hideSettingsAfterTimeout)
+            .putBoolean(PULL_TO_REFRESH, settings.pullToRefreshEnabled)
             .apply() // asynchronous; sufficient for settings persistence
         return true
     }

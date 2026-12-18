@@ -8,6 +8,8 @@ object ReloadReason {
     const val WEBVIEW_NETWORK_ERROR = "webview_network_error"
     const val PERIODIC = "periodic"
     const val MANUAL = "manual"
+    const val SCREEN_WAKE = "screen_wake"
+    const val PULL_TO_REFRESH = "pull_to_refresh"
 }
 
 /**
@@ -31,6 +33,7 @@ class ReloadCoordinator(
     private var minReloadIntervalMillis: Long = 30000,
     private val maxAutoAttempts: Int = 3,
     private val scheduler: ReloadScheduler? = null,
+    private val logger: (String) -> Unit = { android.util.Log.d("KioskReload", it) },
 ) {
 
     private val handler by lazy { Handler(Looper.getMainLooper()) }
@@ -51,7 +54,9 @@ class ReloadCoordinator(
     fun scheduleReload(reason: String, isAuto: Boolean = false) {
         if (isAuto && autoAttempts >= maxAutoAttempts) return
         cancelPending()
-        val cancel = schedule({ executeReload(isAuto) }, debounceMillis)
+        // Automatic triggers are debounced; user-initiated ones (manual, pull, wake) act quickly.
+        val delay = if (isAuto) debounceMillis else 0L
+        val cancel = schedule({ executeReload(reason, isAuto) }, delay)
         pendingCancel = cancel
     }
 
@@ -70,18 +75,22 @@ class ReloadCoordinator(
 
     fun isPending(): Boolean = pendingCancel != null
 
-    private fun executeReload(isAuto: Boolean) {
+    private fun executeReload(reason: String, isAuto: Boolean) {
         pendingCancel = null
         val now = System.currentTimeMillis()
         val elapsed = now - lastReloadTimeMillis
-        if (elapsed < minReloadIntervalMillis) {
-            // Enforce a minimum gap between reloads to prevent reload loops.
-            val cancel = schedule({ executeReload(isAuto) }, minReloadIntervalMillis - elapsed)
+        if (isAuto && elapsed < minReloadIntervalMillis) {
+            // Enforce a minimum gap between automatic reloads to prevent reload loops.
+            val cancel = schedule(
+                { executeReload(reason, isAuto) },
+                minReloadIntervalMillis - elapsed
+            )
             pendingCancel = cancel
             return
         }
         lastReloadTimeMillis = now
         if (isAuto) autoAttempts++
+        logger("reload reason=$reason auto=$isAuto")
         onReload()
     }
 }
