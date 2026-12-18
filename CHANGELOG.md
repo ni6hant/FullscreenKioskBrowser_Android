@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4] - 2026-12-18
+
+### What's New
+- **Pull down from top to refresh**: Manual pull-to-refresh on the page, toggleable in settings (on by default). Only activates when the page is scrolled to the top, so normal scrolling is unaffected.
+
+### Bug Fixes
+- **Close on app leave**: The app now closes immediately when the user leaves it (HOME, recents, or another app). Screen-off is excluded so the kiosk survives sleep.
+- **Refresh on wake**: The page reloads automatically when the device wakes from sleep, restoring the connection without user action.
+- **Manual refresh no longer delayed**: The auto-reload cooldown now applies only to automatic triggers (connectivity restoration / WebView errors); pull, wake and manual refreshes act immediately.
+
 ## [1.0] - 2026-11-26
 
 ### What's New

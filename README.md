@@ -12,6 +12,14 @@ A lightweight Android app that displays one configurable website in a fullscreen
 > Until Play Store Initial Version 1.3: 
 Total tokens used: <**280M** on **`beam-free`** (mainly used) and **1.34M** on **`nemotron-3.5-super-vl-free`**. Also, <20k free tokens on ChatGPT to generate the Agent work.
 
+## Releases
+
+Latest: **1.4** (versionCode 8)
+
+- Google Play (AAB): `app/build/outputs/bundle/release/app-release.aab`
+- GitHub (signed APK): `app/build/outputs/apk/release/app-release.apk`
+- Full history: [RELEASES.md](RELEASES.md) &middot; Changes: [CHANGELOG.md](CHANGELOG.md)
+
 
 ## Screenshots
 
